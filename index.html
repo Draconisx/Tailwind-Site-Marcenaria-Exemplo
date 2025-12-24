@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marcenaria Cardoso | Sistema de Gestão</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .sidebar-link.active { background: #1a1a1a; border-right: 4px solid #d97706; color: white; }
+        .animate-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-[#f8f9fa] flex min-h-screen">
+
+    <div id="auth-screen" class="fixed inset-0 bg-zinc-950 flex items-center justify-center p-6 z-[100]">
+        <div class="max-w-md w-full text-center">
+            <h1 class="text-4xl font-black text-white mb-2 italic tracking-tighter uppercase">Marcenaria <span class="text-amber-600">Cardoso</span></h1>
+            <div class="mt-10 space-y-4">
+                <button onclick="login('cliente')" class="w-full bg-white text-black font-bold py-4 rounded-2xl hover:bg-zinc-200 transition">SOU CLIENTE</button>
+                <input type="password" id="staff-code" placeholder="Código de Acesso" class="w-full p-4 bg-zinc-900 border border-zinc-800 rounded-2xl text-white text-center outline-none focus:border-amber-600">
+                <button onclick="login('staff')" class="w-full bg-amber-600 text-white font-bold py-4 rounded-2xl">ACESSAR COMO EQUIPE</button>
+            </div>
+        </div>
+    </div>
+
+    <aside id="main-sidebar" class="w-72 bg-zinc-950 fixed h-full text-zinc-400 flex flex-col hidden z-50">
+        <div class="p-8 border-b border-zinc-900">
+            <h1 class="text-xl font-extrabold text-white italic uppercase">Cardoso</h1>
+            <p id="user-badge" class="text-[9px] mt-2 font-bold text-amber-600 tracking-widest uppercase"></p>
+        </div>
+        <nav class="flex-1 py-6">
+            <a href="#" onclick="showPage('servicos', this)" class="sidebar-link active block py-4 px-8 hover:text-white transition">🪑 Serviços</a>
+            <a href="#" onclick="showPage('orcamento', this)" class="sidebar-link block py-4 px-8 hover:text-white transition flex justify-between items-center">
+                <span>📝 Orçamento</span>
+                <span id="cart-count" class="bg-amber-600 text-white text-[10px] px-2 py-0.5 rounded-full">0</span>
+            </a>
+            <a href="#" id="nav-admin" onclick="showPage('admin', this)" class="sidebar-link hidden block py-4 px-8 hover:text-white transition">⚙️ Painel Admin</a>
+            <button onclick="location.reload()" class="w-full text-left py-4 px-8 hover:text-red-500 transition mt-auto">🚪 Sair</button>
+        </nav>
+    </aside>
+
+    <main id="main-content" class="ml-72 p-12 w-full hidden">
+        
+        <section id="page-servicos" class="animate-in">
+            <h2 class="text-4xl font-extrabold text-zinc-900 mb-10 italic">Nossas Criações</h2>
+            <div id="services-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                </div>
+        </section>
+
+        <section id="page-orcamento" class="hidden animate-in">
+            <h2 class="text-3xl font-bold text-zinc-900 mb-8 italic">Meu Carrinho</h2>
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-10">
+                <div class="xl:col-span-2 space-y-6">
+                    <div class="bg-white p-8 rounded-[32px] border">
+                        <table class="w-full"><tbody id="cart-items" class="divide-y divide-zinc-50"></tbody></table>
+                    </div>
+                    <div class="bg-white p-8 rounded-[32px] border">
+                        <h3 class="font-bold mb-4">📍 CEP para Entrega</h3>
+                        <div class="flex gap-4">
+                            <input type="text" id="input-cep" placeholder="14600-000" class="flex-1 p-4 bg-zinc-50 rounded-2xl outline-none">
+                            <button onclick="calculateShipping()" class="bg-zinc-900 text-white px-8 rounded-2xl font-bold">Calcular</button>
+                        </div>
+                        <p id="shipping-msg" class="mt-4 text-sm"></p>
+                    </div>
+                </div>
+
+                <div class="bg-zinc-950 text-white p-8 rounded-[40px] shadow-2xl h-fit">
+                    <div class="mb-6">
+                        <label class="text-[10px] text-zinc-500 font-bold uppercase">Pagamento</label>
+                        <select id="payment-method" onchange="updateFinancials()" class="w-full p-3 bg-zinc-900 border border-zinc-800 rounded-xl mt-2 outline-none">
+                            <option value="pix">PIX (5% OFF)</option>
+                            <option value="cartao">Cartão de Crédito</option>
+                        </select>
+                        <select id="installments" onchange="updateFinancials()" class="w-full p-3 bg-zinc-900 border border-zinc-800 rounded-xl mt-2 hidden outline-none"></select>
+                    </div>
+                    <div class="bg-zinc-900 p-6 rounded-3xl mb-8">
+                        <p id="res-final" class="text-4xl font-black text-white">R$ 0,00</p>
+                        <p id="installment-detail" class="text-xs text-amber-600 mt-2"></p>
+                    </div>
+                    <div class="space-y-3">
+                        <button onclick="enviarOrcamento('whatsapp')" class="w-full bg-green-600 font-bold py-4 rounded-2xl transition">WhatsApp</button>
+                        <button onclick="enviarOrcamento('sms')" class="w-full bg-zinc-800 font-bold py-4 rounded-2xl transition">SMS</button>
+                        <div id="pdf-container" class="hidden pt-4 border-t border-zinc-800">
+                            <button onclick="generatePDF()" class="w-full bg-amber-600 text-white font-bold py-4 rounded-2xl">Baixar PDF Formal</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-admin" class="hidden animate-in">
+            <h2 class="text-3xl font-bold text-zinc-900 mb-8 italic">Painel de Controle</h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <div class="bg-white p-8 rounded-[32px] border">
+                    <h3 class="font-bold mb-6 text-amber-600">Adicionar Novo Serviço</h3>
+                    <div class="space-y-4">
+                        <input type="text" id="svc-title" placeholder="Nome do Móvel" class="w-full p-4 bg-zinc-50 rounded-xl outline-none border">
+                        <input type="number" id="svc-price" placeholder="Preço (Ex: 2500)" class="w-full p-4 bg-zinc-50 rounded-xl outline-none border">
+                        <input type="text" id="svc-img" placeholder="Link da Imagem (URL)" class="w-full p-4 bg-zinc-50 rounded-xl outline-none border">
+                        <textarea id="svc-desc" placeholder="Descrição Técnica" class="w-full p-4 bg-zinc-50 rounded-xl outline-none border h-24"></textarea>
+                        <button onclick="addService()" class="w-full bg-zinc-900 text-white py-4 rounded-xl font-bold italic">CADASTRAR NO CATÁLOGO</button>
+                    </div>
+                    
+                    <h3 class="font-bold mt-10 mb-4 border-t pt-6">Gerenciar Serviços Atuais</h3>
+                    <div id="admin-services-list" class="space-y-3"></div>
+                </div>
+
+                <div class="bg-white p-8 rounded-[32px] border h-fit">
+                    <h3 class="font-bold mb-6 text-amber-600">Equipe de Vendas</h3>
+                    <div class="flex gap-4 mb-6">
+                        <input type="text" id="new-staff-code" placeholder="Novo Código" class="flex-1 p-4 bg-zinc-50 rounded-xl outline-none border">
+                        <button onclick="addStaff()" class="bg-zinc-900 text-white px-6 rounded-xl font-bold">Salvar</button>
+                    </div>
+                    <ul id="staff-list" class="divide-y text-sm"></ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="modal" class="fixed inset-0 bg-zinc-950/90 hidden z-[100] flex items-center justify-center p-6 backdrop-blur-md">
+        <div class="bg-white max-w-lg w-full p-10 rounded-[40px] animate-in">
+            <h2 id="m-title" class="text-3xl font-black mb-4"></h2>
+            <div id="m-desc" class="bg-zinc-50 p-6 rounded-3xl mb-8 text-zinc-500 text-sm"></div>
+            <div class="flex gap-4">
+                <button onclick="closeModal()" class="flex-1 text-zinc-400 font-bold">Voltar</button>
+                <button onclick="addToCart()" class="flex-2 bg-zinc-900 text-white px-8 py-4 rounded-2xl font-bold shadow-lg">Adicionar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BANCO DE DADOS LOCAL ---
+        const ADMIN_CODE = "010203";
+        let userRole = "guest";
+        let staffCodes = JSON.parse(localStorage.getItem('staff_codes')) || [];
+        let services = JSON.parse(localStorage.getItem('services_cardoso')) || [
+            { id: 1, t: 'Cozinha Planejada Master', p: 8500, d: 'MDF naval com acabamento em laca.', img: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?q=80&w=600' },
+            { id: 2, t: 'Mesa Industrial X', p: 2200, d: 'Tampo de madeira maciça 40mm e pés de ferro.', img: 'https://images.unsplash.com/photo-1604578762246-41134e37f9cc?q=80&w=600' }
+        ];
+
+        // --- SISTEMA DE LOGIN ---
+        function login(role) {
+            const inputCode = document.getElementById('staff-code').value;
+            if(role === 'staff') {
+                if(inputCode === ADMIN_CODE) userRole = "admin";
+                else if(staffCodes.includes(inputCode)) userRole = "staff";
+                else return alert("Código Inválido!");
+            }
+            
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-sidebar').classList.remove('hidden');
+            document.getElementById('main-content').classList.remove('hidden');
+            document.getElementById('user-badge').innerText = `Acesso: ${userRole.toUpperCase()}`;
+            
+            if(userRole === 'admin') document.getElementById('nav-admin').classList.remove('hidden');
+            if(userRole !== 'guest') document.getElementById('pdf-container').classList.remove('hidden');
+            
+            renderServices();
+        }
+
+        // --- GESTÃO DE CATÁLOGO ---
+        function renderServices() {
+            const grid = document.getElementById('services-grid');
+            const adminList = document.getElementById('admin-services-list');
+            
+            // Grid Pública
+            grid.innerHTML = services.map(s => `
+                <div class="group bg-white rounded-[32px] overflow-hidden shadow-sm border hover:shadow-xl transition cursor-pointer" onclick="openDetails('${s.t}', ${s.p}, '${s.d}')">
+                    <div class="h-64 overflow-hidden"><img src="${s.img}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500"></div>
+                    <div class="p-6 flex justify-between items-center">
+                        <h3 class="font-bold text-zinc-800">${s.t}</h3>
+                        <span class="text-amber-600 font-black">R$ ${s.p.toFixed(0)}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            // Lista de Gerenciamento (Admin)
+            if(userRole === 'admin') {
+                adminList.innerHTML = services.map(s => `
+                    <div class="flex justify-between items-center p-3 bg-zinc-50 rounded-xl border mb-2">
+                        <span class="text-xs font-bold">${s.t}</span>
+                        <button onclick="deleteService(${s.id})" class="text-red-500 font-bold text-[10px] uppercase">Remover</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function addService() {
+            const t = document.getElementById('svc-title').value;
+            const p = parseFloat(document.getElementById('svc-price').value);
+            const img = document.getElementById('svc-img').value;
+            const d = document.getElementById('svc-desc').value;
+
+            if(!t || !p || !img) return alert("Preencha todos os campos!");
+
+            const newSvc = { id: Date.now(), t, p, d, img };
+            services.push(newSvc);
+            localStorage.setItem('services_cardoso', JSON.stringify(services));
+            
+            document.querySelectorAll('#page-admin input, #page-admin textarea').forEach(i => i.value = "");
+            renderServices();
+            alert("Móvel cadastrado com sucesso!");
+        }
+
+        function deleteService(id) {
+            if(!confirm("Deseja realmente remover este serviço do catálogo?")) return;
+            services = services.filter(s => s.id !== id);
+            localStorage.setItem('services_cardoso', JSON.stringify(services));
+            renderServices();
+        }
+
+        // --- GESTÃO DE EQUIPE ---
+        function addStaff() {
+            const code = document.getElementById('new-staff-code').value;
+            if(code.length < 3) return alert("Código deve ser maior.");
+            staffCodes.push(code);
+            localStorage.setItem('staff_codes', JSON.stringify(staffCodes));
+            document.getElementById('new-staff-code').value = "";
+            updateStaffList();
+        }
+
+        function updateStaffList() {
+            const list = document.getElementById('staff-list');
+            list.innerHTML = staffCodes.map(c => `<li class="py-3 flex justify-between">Código: ${c} <span class="text-green-500 font-bold">ATIVO</span></li>`).join('');
+        }
+
+        // --- LÓGICA DE ORÇAMENTO ---
+        let cart = [];
+        let currentItem = {};
+        let shippingValue = 0;
+        let finalValue = 0;
+        let isSJBarra = false;
+
+        // Init Parcelas 1-15
+        const instSelect = document.getElementById('installments');
+        for(let i=1; i<=15; i++) {
+            let label = i <= 12 ? `${i}x Sem Juros` : `${i}x (C/ Juros Mercado)`;
+            instSelect.innerHTML += `<option value="${i}">${label}</option>`;
+        }
+
+        function showPage(id, el) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('page-' + id).classList.remove('hidden');
+            document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+            if(el) el.classList.add('active');
+            if(id === 'admin') updateStaffList();
+        }
+
+        function openDetails(t, p, d) {
+            currentItem = { t, p, d };
+            document.getElementById('m-title').innerText = t;
+            document.getElementById('m-desc').innerText = d;
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+        function addToCart() {
+            cart.push(currentItem);
+            updateUI();
+            closeModal();
+        }
+
+        function calculateShipping() {
+            const cep = document.getElementById('input-cep').value.replace(/\D/g, '');
+            if(cep.startsWith('1460') || cep.startsWith('1461')) {
+                shippingValue = 0; isSJBarra = true;
+                document.getElementById('shipping-msg').innerHTML = "<b class='text-green-600'>✓ Frete Grátis para São Joaquim da Barra!</b>";
+            } else {
+                isSJBarra = false; shippingValue = 90 + (parseInt(cep[0] || 0) * 20);
+                document.getElementById('shipping-msg').innerText = `Entrega via Correios: R$ ${shippingValue.toFixed(2)}`;
+            }
+            updateFinancials();
+        }
+
+        function updateFinancials() {
+            const subtotal = cart.reduce((acc, i) => acc + i.p, 0);
+            const totalBruto = subtotal + shippingValue;
+            const method = document.getElementById('payment-method').value;
+            const instEl = document.getElementById('installments');
+            
+            let result = totalBruto;
+            if(method === 'pix') {
+                instEl.classList.add('hidden');
+                result = totalBruto * 0.95;
+                document.getElementById('installment-detail').innerText = "Desconto de 5% aplicado no PIX.";
+            } else {
+                instEl.classList.remove('hidden');
+                const n = parseInt(instEl.value);
+                if(n > 12) {
+                    result = totalBruto * Math.pow(1.025, n - 12);
+                    document.getElementById('installment-detail').innerText = `${n}x de R$ ${(result/n).toFixed(2)} (Com Juros)`;
+                } else {
+                    document.getElementById('installment-detail').innerText = `${n}x de R$ ${(totalBruto/n).toFixed(2)} Sem Juros`;
+                }
+            }
+            finalValue = result;
+            document.getElementById('res-final').innerText = "R$ " + finalValue.toLocaleString('pt-br', {minimumFractionDigits: 2});
+        }
+
+        function updateUI() {
+            document.getElementById('cart-items').innerHTML = cart.map(i => `<tr class="py-4"><td class="font-bold py-4 text-sm">${i.t}</td><td class="text-right py-4 font-bold text-zinc-500">R$ ${i.p.toFixed(2)}</td></tr>`).join('');
+            document.getElementById('cart-count').innerText = cart.length;
+            updateFinancials();
+        }
+
+        function enviarOrcamento(tipo) {
+            if(cart.length === 0) return alert("Adicione itens!");
+            const nome = prompt("Nome completo para o orçamento:");
+            if(!nome) return;
+
+            const pag = document.getElementById('payment-method').value === 'pix' ? "PIX" : document.getElementById('installments').value + "x no Cartão";
+            const msg = `Nome: ${nome}\nServiço: ${cart.map(i=>i.t).join(", ")}\nPagamento: ${pag}\nTotal: R$ ${finalValue.toFixed(2)}\nData: ${new Date().toLocaleDateString()}`;
+            
+            const phone = "5516991258201";
+            if(tipo === 'whatsapp') window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
+            else window.location.href = `sms:+${phone}?body=${encodeURIComponent(msg)}`;
+        }
+
+        function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFillColor(30); doc.rect(0,0,210,40,'F');
+            doc.setTextColor(255); doc.setFontSize(22); doc.text("MARCENARIA CARDOSO", 15, 25);
+            doc.setTextColor(0); doc.text("PROPOSTA COMERCIAL", 15, 60);
+            doc.setFontSize(10); doc.text(`Total do Projeto: R$ ${finalValue.toFixed(2)}`, 15, 80);
+            doc.save("orcamento_cardoso.pdf");
+        }
+
+        // Carregar itens iniciais
+        renderServices();
+    </script>
+</body>
+</html>
